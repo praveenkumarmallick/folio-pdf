@@ -1,5 +1,7 @@
 # Folio PDF
 
+[Open Folio PDF on GitHub Pages](https://praveenkumarmallick.github.io/folio-pdf/)
+
 Folio PDF is a browser-based PDF editor. Open an existing PDF, create a blank document, or try the built-in sample. The browser processes documents and images locally and downloads the edited PDF when you export it.
 
 ## Features
@@ -28,6 +30,8 @@ node --test engine.test.mjs
 ```
 
 ## Deploy
+
+GitHub Pages serves the root of the `gh-pages` branch. When updating the live site, publish the latest contents of `dist/` to that branch and retain `.nojekyll`.
 
 Publish the contents of `dist/` on a static host. Keep the worker scripts, `vendor/` directory, and OCR language files in their existing paths. See [deployment](DEPLOYMENT.md) for static hosting details.
 
