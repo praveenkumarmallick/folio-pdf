@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Edit existing PDF text, replace images, sign and organize pages in your browser.">
+<title>Folio PDF | Edit your PDF in the browser</title>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <button class="brand plain" id="home"><span class="mark" data-icon="folio"></span><span>Folio<span class="brand-pdf">PDF</span></span></button>
+  <nav id="landing-nav"><a href="#workflow">How it works</a><button class="plain icon" id="theme" title="Toggle dark theme" aria-label="Toggle dark theme" data-icon="moon"></button><button class="button outline open">Open PDF</button></nav>
+  <div id="editor-nav" hidden><span id="filename"></span><button class="icon plain" id="undo" title="Undo" aria-label="Undo" data-icon="undo"></button><button class="icon plain" id="redo" title="Redo" aria-label="Redo" data-icon="redo"></button><button class="button primary" id="export"><span data-icon="download"></span> Export PDF</button></div>
+</header>
+<main id="landing">
+  <section class="hero wrap">
+    <div class="pitch">
+      <div class="kicker"><span></span> THE BROWSER PDF EDITOR</div>
+      <h1>Your PDF.<br><em>Fully editable.</em></h1>
+      <p>Edit existing text, replace images, and sign documents. Open a PDF and get straight to work.</p>
+      <div class="drop" id="drop">
+        <div class="file-icon" data-icon="upload"></div>
+        <div><strong>Drop your PDF here</strong><small>or browse for a file up to 60 MB</small></div>
+        <button class="button primary open">Open PDF</button>
+      </div>
+      <div class="entry"><button class="plain" id="new"><span data-icon="plus"></span> Create blank PDF</button><span class="entry-divider"></span><button class="plain" id="sample"><span data-icon="file"></span> Try a sample</button></div>
+    </div>
+    <div class="hero-art" aria-label="Illustration of a selected word and its font inspector">
+      <div class="art-sheet back"></div>
+      <div class="art-sheet front">
+        <div class="art-caption">FIELD NOTES <span>FOLIO / PDF</span></div>
+        <div class="art-title">Made to<br><span>be edited.</span></div>
+        <div class="art-lines"></div>
+        <div class="art-lines short"></div>
+        <div class="art-image"><span></span></div>
+        <div class="art-lines short"></div>
+      </div>
+      <div class="art-inspector"><div><i data-icon="type"></i> Text properties</div><div><small>Font</small><strong>Helvetica</strong></div><div><small>Size</small><strong>28 pt</strong></div></div>
+      <span class="art-tag"><i data-icon="cursor"></i> Click to edit</span>
+    </div>
+  </section>
+  <section class="workflow" id="workflow">
+    <div class="wrap workflow-grid">
+      <article><span data-icon="type"></span><h2>Edit what’s already there</h2><p>Click a word to inspect its font, size and color, then replace it in supported PDFs.</p></article>
+      <article><span data-icon="signature"></span><h2>Sign and mark up</h2><p>Draw a signature, add notes or mark details with the pen and highlighter.</p></article>
+      <article><span data-icon="lock"></span><h2>Keep files on your device</h2><p>Open, edit and export in your browser. Your PDF stays on your device.</p></article>
+    </div>
+  </section>
+  <footer class="wrap footer"><span>Folio PDF</span><div><button class="plain info" data-info="privacy">Privacy</button><button class="plain info" data-info="terms">Terms</button><button class="plain info" data-info="help">Support &amp; documentation</button></div></footer>
+</main>
+<main id="workspace" hidden>
+  <div id="toolbar">
+    <button class="tool active" data-tool="select" data-icon="cursor"> Select</button>
+    <button class="tool" data-tool="text" data-icon="type"> Add text</button>
+    <button class="tool" data-tool="image" data-icon="image"> Image</button>
+    <button class="tool" data-tool="ink" data-icon="pen"> Pen</button>
+    <button class="tool" data-tool="highlight" data-icon="highlight"> Highlight</button>
+    <button class="tool" data-tool="rectangle" data-icon="rect"> Rectangle</button>
+    <button class="tool" data-tool="ellipse" data-icon="circle"> Ellipse</button>
+    <button class="tool" data-tool="note" data-icon="note"> Note</button>
+    <button class="tool" id="sign" data-icon="signature"> Sign</button>
+    <button class="tool" id="find" data-icon="search"> Find</button>
+    <button class="tool" id="ocr" data-icon="scan"> OCR</button>
+  </div>
+  <div id="work-area">
+    <aside id="pages">
+      <div class="panel-title"><strong>Pages</strong><button class="icon plain" id="add-page" title="Insert blank page" aria-label="Insert blank page" data-icon="plus"></button></div>
+      <div id="page-list"></div>
+    </aside>
+    <div id="stage" tabindex="0" aria-label="PDF canvas"><div id="sheet"><img id="paper" alt="Current PDF page" draggable="false"><div id="objects"></div><canvas id="gesture"></canvas></div></div>
+    <aside id="inspect">
+      <div class="panel-title"><strong>Inspector</strong><button class="icon plain" id="close-panel" title="Clear selection" aria-label="Clear selection" data-icon="close"></button></div>
+      <div id="properties"></div>
+    </aside>
+  </div>
+  <div id="statusbar">
+    <button class="plain icon" id="prev" title="Previous page" aria-label="Previous page" data-icon="left"></button>
+    <span id="page-status"></span>
+    <button class="plain icon" id="next" title="Next page" aria-label="Next page" data-icon="right"></button>
+    <span class="dimensions" id="dimensions"></span><span id="operation" role="status" aria-live="polite"></span>
+    <button class="plain" id="fit">Fit width</button><button class="plain icon" id="zoom-out" aria-label="Zoom out" data-icon="minus"></button><span id="zoom"></span><button class="plain icon" id="zoom-in" aria-label="Zoom in" data-icon="plus"></button>
+  </div>
+</main>
+<dialog id="modal"><form id="modal-form"><div class="modal-head"><h2 id="modal-title"></h2><button type="button" class="plain icon" id="modal-close" aria-label="Close dialog" data-icon="close"></button></div><div id="modal-body"></div><div class="modal-actions"><button type="button" class="button outline" id="modal-cancel">Cancel</button><button class="button primary" id="modal-ok">Apply</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<input id="file" type="file" accept=".pdf,application/pdf" hidden>
+</body>
+</html>
