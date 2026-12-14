@@ -256,6 +256,85 @@ function setBox(el,box) {
   el.style.left=(a-x)/(x1-x)*100+'%'; el.style.top=(b-y)/(y1-y)*100+'%';
   el.style.width=(c-a)/(x1-x)*100+'%'; el.style.height=(d-b)/(y1-y)*100+'%';
 }
+let proportional=true;
+function imageControls(root,target) {
+  const [x,y,r,b]=target.box, ratio=(r-x)/(b-y);
+  const fields=element('div',null,'fields');
+  const width=input('number'), height=input('number'), lock=input('checkbox');
+  lock.checked=proportional;
+  lock.onchange=()=>{proportional=lock.checked;};
+  for(const field of [width,height]) { field.min=.01; field.step='any'; }
+  const round=n=>Number(n.toFixed(2));
+  width.value=round(r-x); height.value=round(b-y);
+  width.oninput=()=>{if(lock.checked) height.value=round(+width.value/ratio);};
+  height.oninput=()=>{if(lock.checked) width.value=round(+height.value*ratio);};
+  const apply=()=>{
+    const w=+width.value,h=+height.value;
+    if(!(w>0 && h>0)) return say('Enter a positive width and height.');
+    transform(target,x,y,w,h);
+  };
+  const scale=k=>transform(target,x,y,(r-x)*k,(b-y)*k);
+  const row=element('div',null,'actions');
+  row.append(button('− 10%',()=>scale(.9)),button('+ 10%',()=>scale(1.1)));
+  fields.append(label('Width (pt)',width),label('Height (pt)',height),label('Lock proportions',lock),row,button('Apply size',apply,'primary'));
+  root.append(element('p','Drag to move. Drag a corner to resize. Sizes are in PDF points.'),fields);
+}
+function fitImage(x,y,w,h) {
+  const [l,t,r,b]=rendering.box;
+  const k=Math.min(1,(r-l)/w,(b-t)/h);
+  w*=k; h*=k;
+  x=Math.max(l,Math.min(r-w,x)); y=Math.max(t,Math.min(b-h,y));
+  return [x,y,x+w,y+h];
+}
+function transform(target,x,y,w,h) {
+  change({type:'transformImage',target,box:fitImage(x,y,w,h)});
+}
+function enableDrag(hit,target) {
+  Object.assign(hit.style,{touchAction:'none',cursor:'move'});
+  if(selection?.target===target) {
+    Object.assign(hit.style,{zIndex:3,overflow:'visible'});
+    for(const sx of [-1,1]) for(const sy of [-1,1]) {
+      const grip=element('span');
+      grip.dataset.corner=[sx,sy].join(',');
+      grip.style.cssText='position:absolute;width:13px;height:13px;border-radius:50%;background:#5636ce;border:2px solid white;touch-action:none;'+
+        (sx<0?'left':'right')+':-7px;'+(sy<0?'top':'bottom')+':-7px;cursor:'+(sx===sy?'nwse':'nesw')+'-resize';
+      hit.append(grip);
+    }
+  }
+  hit.onpointerdown=e=>{
+    if(busy || e.button!==0 || !e.isPrimary) return;
+    const [x,y,r,b]=target.box, w=r-x,h=b-y;
+    const [l,t,right,bottom]=rendering.box;
+    const rect=$('objects').getBoundingClientRect();
+    const corner=e.target.dataset.corner;
+    let box;
+    hit.setPointerCapture(e.pointerId);
+    hit.onpointermove=p=>{
+      const dx=(p.clientX-e.clientX)*(right-l)/rect.width;
+      const dy=(p.clientY-e.clientY)*(bottom-t)/rect.height;
+      if(!box && Math.hypot(dx,dy)*zoom<2) return;
+      if(!corner) box=fitImage(x+dx,y+dy,w,h);
+      else {
+        const [sx,sy]=corner.split(',').map(Number);
+        const maxW=sx>0?right-x:r-l, maxH=sy>0?bottom-y:b-t;
+        let nw=Math.min(maxW,Math.max(2,w+sx*dx)),nh=Math.min(maxH,Math.max(2,h+sy*dy));
+        if(proportional) {
+          const k=Math.min(maxW/w,maxH/h,(nw*w+nh*h)/(w*w+h*h));
+          nw=w*k; nh=h*k;
+        }
+        box=[sx>0?x:r-nw,sy>0?y:b-nh,sx>0?x+nw:r,sy>0?y+nh:b];
+      }
+      hit.style.outline='2px solid #5636ce';
+      setBox(hit,box);
+    };
+    hit.onpointerup=hit.onpointercancel=hit.onlostpointercapture=p=>{
+      hit.onpointermove=hit.onpointerup=hit.onpointercancel=hit.onlostpointercapture=null;
+      hit.style.outline='';
+      setBox(hit,target.box);
+      if(box && p.type==='pointerup') change({type:'transformImage',target,box});
+    };
+  };
+}
 function drawHits() {
   const nodes=document.createDocumentFragment();
   const add=(target,kind)=>{
@@ -263,7 +342,9 @@ function drawHits() {
     hit.type='button'; hit.setAttribute('aria-label',kind==='word'?'Edit '+target.value:'Inspect image');
     if(selection?.target===target) hit.classList.add('selected');
     setBox(hit,target.box);
+    if(kind==='image') enableDrag(hit,target);
     hit.onclick=()=>{
+      if(busy) return;
       selection={kind,target};
       drawHits(); inspector();
       if(kind==='word') {const field=$('edit-value'); field.focus({preventScroll:true}); field.select();}
@@ -285,6 +366,10 @@ async function change(edit,next=index,at=index) {
     hits=[];
     renderPages();
     await showPage(next,{preserveScroll:next===index});
+    if(edit.type==='image'||edit.type==='transformImage') {
+      const target=rendering.images.findLast(item=>item.box.every((v,i)=>Math.abs(v-edit.box[i])<.02));
+      if(target) {selection={kind:'image',target};drawHits();inspector();}
+    }
   });
 }
 const faces=['Helvetica','Helvetica-Bold','Helvetica-Oblique','Helvetica-BoldOblique','Times-Roman','Times-Bold','Times-Italic','Times-BoldItalic','Courier','Courier-Bold','Courier-Oblique','Courier-BoldOblique'];
@@ -293,7 +378,7 @@ function textFields({value='',base='Helvetica',size=18,color='#26203b'}={}) {
   for(const name of faces) { const option=element('option',name); option.value=name; face.append(option); }
   face.value=base;
   const sizeInput=input('number',Number(size.toFixed(2)));
-  sizeInput.min=3; sizeInput.max=250; sizeInput.step='any'; sizeInput.required=true;
+  sizeInput.min=.01; sizeInput.max=250; sizeInput.step='any'; sizeInput.required=true;
   const colorInput=input('color',color);
   const content=input('text',value); content.id='edit-value'; content.maxLength=400;
   const row=element('div',null,'two'); row.append(label('Size (pt)',sizeInput),label('Color',colorInput));
@@ -321,6 +406,7 @@ function inspector() {
   } else if(selection?.kind==='image') {
     const {target}=selection;
     root.append(element('h3','Image properties'),element('p',target.width+' × '+target.height+' pixels'),element('p','Replacement keeps the image bounds. Supported for individual, unrotated rectangular images.'));
+    imageControls(root,target);
     const actions=element('div',null,'actions');
     actions.append(button('Replace',()=>fileInput(imageTypes,async file=>{try {await change({type:'replaceImage',target,bytes:await imageData(file)});} catch(e){say(e.message);}})),button('Delete',()=>change({type:'replaceImage',target})));
     root.append(actions);
@@ -664,3 +750,4 @@ window.addEventListener('keydown',e=>{
   if(key==='escape'){switchTool('select');hits=[];drawHits();}
   if(key==='delete'&&!typing&&selection?.kind==='image') change({type:'replaceImage',target:selection.target});
 });
+
